@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PracticeTurn · 对手戏排练</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/production.css">
+  <script src="/app.js" type="module"></script>
+</head>
+<body>
+  <header><span>PracticeTurn</span><h1>对手戏排练</h1></header>
+  <main>
+    <form id="setup">
+      <label>场次<select id="scene"></select></label>
+      <label>我的角色<select id="role"></select></label>
+      <button>开始排练</button>
+    </form>
+    <p id="status" role="status" aria-live="polite"></p>
+    <nav class="production-nav" aria-label="现场准备">
+      <button type="button" data-production="stage">走位图和角色页</button>
+      <button type="button" data-production="calls">排练集合单</button>
+      <button type="button" data-production="props">道具出入册</button>
+      <button type="button" data-production="reading">桌读估时</button>
+      <button type="button" data-production="loadin">进场清单</button>
+      <button type="button" data-production="camera">排练试拍机位</button>
+      <button type="button" data-production="debrief">打印单遍复盘页</button>
+    </nav>
+    <div id="desk" hidden>
+      <section class="current">
+        <h2 id="take"></h2>
+        <div class="actions">
+          <button id="pause">暂停</button>
+          <button id="restart">从场首重演</button>
+        </div>
+        <h3>对手接话</h3>
+        <div id="partners"></div>
+        <h3>我的台词</h3>
+        <label>选读片段<textarea id="reading" rows="2" maxlength="500"></textarea></label>
+        <div id="samples" class="actions"></div>
+        <div class="actions">
+          <button id="suggest">找接话候选</button>
+          <button id="record">录制选读</button>
+        </div>
+        <p id="recording-status"></p>
+        <div id="matches"></div>
+        <section id="pending-audio" hidden>
+          <p>上一句的录音尚待保存。</p>
+          <button id="save-audio">重试保存录音</button>
+        </section>
+      </section>
+      <aside>
+        <form id="revise">
+          <h2>对手提示</h2>
+          <label>台词<select id="hint-line"></select></label>
+          <label>下次交棒的提示<textarea id="hint" rows="2" maxlength="180"></textarea></label>
+          <button>保存提示</button>
+        </form>
+        <section>
+          <h2>历次回听</h2>
+          <div id="review"></div>
+        </section>
+      </aside>
+    </div>
+  </main>
+  <dialog id="production" class="production-dialog"></dialog>
+</body>
+</html>

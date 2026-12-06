@@ -1,0 +1,152 @@
+{
+  "title": "末班船",
+  "roles": {
+    "灯塔员": "宁",
+    "船工": "鹭",
+    "报时员": "简"
+  },
+  "scenes": [
+    {
+      "id": "jetty",
+      "title": "码头 · 等回信",
+      "lines": [
+        {
+          "id": "lamp-in",
+          "role": "灯塔员",
+          "text": "灯还亮着吗？",
+          "variants": [
+            "灯还亮吗",
+            "灯还亮着么"
+          ],
+          "after": [],
+          "hint": ""
+        },
+        {
+          "id": "rope-down",
+          "role": "船工",
+          "text": "绳子已经放下了。",
+          "variants": [
+            "绳子放下了"
+          ],
+          "after": [
+            "lamp-in"
+          ],
+          "hint": "绳子已经放下了。"
+        },
+        {
+          "id": "clock-start",
+          "role": "报时员",
+          "text": "还有两分钟。",
+          "variants": [
+            "还有俩分钟"
+          ],
+          "after": [
+            "lamp-in"
+          ],
+          "hint": "还有两分钟。"
+        },
+        {
+          "id": "rope-heard",
+          "role": "灯塔员",
+          "text": "我听见了。",
+          "variants": [
+            "听见了"
+          ],
+          "after": [
+            "rope-down"
+          ],
+          "hint": ""
+        },
+        {
+          "id": "clock-heard",
+          "role": "灯塔员",
+          "text": "我听见了。",
+          "variants": [
+            "听见了"
+          ],
+          "after": [
+            "clock-start"
+          ],
+          "hint": ""
+        },
+        {
+          "id": "cross",
+          "role": "船工",
+          "text": "现在过来，踩木板中间。",
+          "variants": [
+            "现在过来踩板中间"
+          ],
+          "after": [
+            "rope-heard",
+            "clock-heard"
+          ],
+          "hint": "现在过来，踩木板中间。"
+        },
+        {
+          "id": "step",
+          "role": "灯塔员",
+          "text": "我过来了。",
+          "variants": [
+            "我来了"
+          ],
+          "after": [
+            "cross"
+          ],
+          "hint": ""
+        }
+      ]
+    },
+    {
+      "id": "cabin",
+      "title": "船舱 · 收好信",
+      "lines": [
+        {
+          "id": "envelope",
+          "role": "船工",
+          "text": "蓝信封在你那边吗？",
+          "variants": [
+            "蓝信封在你那儿吗"
+          ],
+          "after": [],
+          "hint": "蓝信封在你那边吗？"
+        },
+        {
+          "id": "pocket",
+          "role": "灯塔员",
+          "text": "收在上衣口袋里。",
+          "variants": [
+            "在上衣口袋里"
+          ],
+          "after": [
+            "envelope"
+          ],
+          "hint": "收在上衣口袋里。"
+        },
+        {
+          "id": "bell",
+          "role": "报时员",
+          "text": "该开船了。",
+          "variants": [
+            "该启航了"
+          ],
+          "after": [
+            "pocket"
+          ],
+          "hint": "该开船了。"
+        },
+        {
+          "id": "wave",
+          "role": "船工",
+          "text": "等我招一下手。",
+          "variants": [
+            "等我挥个手"
+          ],
+          "after": [
+            "bell"
+          ],
+          "hint": "等我招一下手。"
+        }
+      ]
+    }
+  ]
+}
