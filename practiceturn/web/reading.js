@@ -143,7 +143,8 @@ export function debriefRoom(dialog, context) {
     summary.replaceChildren(actions(metric("真实交棒", row.entries.length),
       metric("留有可听声音", row.entries.filter(item => item.audio).length)));
     review.replaceChildren(row.entries.length ? table(["顺序", "句号", "来源", "原词或实际提示", "声音"],
-      row.entries.map((item, index) => [index + 1, item.line_id, item.kind === "partner" ? "对手" : "演员",
+      row.entries.map((item, index) => [index + 1, item.line_id,
+        item.kind === "partner" ? "对手" : item.source === "manual" ? "演员·手选" : "演员",
         item.hint || item.text, item.audio ? "可回听" : "—"])) : make("p", "这一遍还没有交棒。"));
   }
 

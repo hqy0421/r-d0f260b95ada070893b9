@@ -77,11 +77,12 @@ class ProductionTests(unittest.TestCase):
         self.assertEqual(status, 200, report)
         self.assertLess(report["network_seconds"], report["serial_seconds"])
         self.assertIn(b"lamp-in", self.call(self.api + "reading/jetty/sheet", query)[1])
-        self.action("confirm", line_id="lamp-in", reading="灯还亮吗")
+        self.action("manual", line_id="lamp-in", reading="灯还亮吗")
         status, sheet = self.call(self.api + "review/" + self.room["id"] + "/sheet",
             {"number": 1, "title": "首遍", "reviewer": "宁", "note": "回听开场"})
         self.assertEqual(status, 200, sheet)
         self.assertIn("灯还亮吗".encode(), sheet)
+        self.assertIn("手选".encode(), sheet)
 
     def test_camera_handoff_links_to_current_stage_revision(self):
         self.assertEqual(self.stage()[0], 200)

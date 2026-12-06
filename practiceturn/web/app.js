@@ -109,10 +109,11 @@ function renderReview(takes) {
     for (const entry of take.entries) {
       const row = document.createElement("li");
       const time = (entry.at_ms / 1000).toFixed(1);
-      row.textContent = time + " 秒 · " + entry.role + " · " + entry.line_id + " · " + entry.text;
+      const sourceTag = entry.kind === "actor" && entry.source === "manual" ? " · 手选" : "";
+      row.textContent = time + " 秒 · " + entry.role + " · " + entry.line_id + " · " + entry.text + sourceTag;
       const detail = document.createElement("small");
       detail.textContent = entry.kind === "partner" ? "当时提示：" + (entry.hint || "使用台词原文")
-        : "选读：" + entry.reading + " · 匹配：" + entry.matched.matched;
+        : "选读：" + entry.reading + (entry.matched ? " · 匹配：" + entry.matched.matched : " · 手选（未走候选匹配）");
       row.append(detail);
       if (entry.audio) {
         const player = document.createElement("audio");
@@ -153,6 +154,32 @@ async function render() {
     byId("reading").value = line.text;
     byId("matches").replaceChildren();
   })));
+  byId("manual").replaceChildren(...actorLines.map(line => {
+    const after = line.after?.length ? " · 接在 " + line.after.join("、") + " 后" : "";
+    return button("手选 " + line.text + " · " + line.id + after, guarded(async () => {
+      if (recording) throw new Error("请先结束当前录音。");
+      if (pending && draft) throw new Error("请先重试保存上一句录音。");
+      const reading = byId("reading").value.trim();
+      if (!reading) throw new Error("先填写或点选本次实际要念的选读片段，再手选台词。");
+      // 手选不依赖候选结果；服务端会按确认当时的实际进度重新核对资格。
+      const event = await mutate("manual", {line_id: line.id, reading});
+      if (draft) {
+        pending = {roomId: room.id, eventId: event.id, blob: draft};
+        byId("pending-audio").hidden = false;
+      }
+      discardDraft();
+      byId("reading").value = "";
+      byId("matches").replaceChildren();
+      await render();
+      if (pending?.eventId === event.id) {
+        await savePending();
+        await refreshRecordingReview();
+      }
+      show("已手选确认 " + line.id);
+    }));
+  }));
+  if (!actorLines.length) byId("manual").replaceChildren();
+  byId("manual-hint").hidden = !actorLines.length;
   const partners = room.available.filter(line => line.role !== room.role);
   byId("partners").replaceChildren(...partners.map(line => button(
     "播放 " + line.role + " · " + (line.hint || line.text),

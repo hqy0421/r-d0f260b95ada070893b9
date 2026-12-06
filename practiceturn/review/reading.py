@@ -100,7 +100,14 @@ def take_notes(take, reviewer, heading, comments):
     data = []
     for index, row in enumerate(events, start=1):
         text = row.get("reading") or row.get("hint") or row.get("text") or ""
-        data.append((index, row.get("line_id"), "对手" if row["kind"] == "partner" else "演员", text,
+        if row["kind"] == "partner":
+            origin = "对手"
+        elif row.get("source") == "manual":
+            origin = "演员·手选"
+            text = text or "（未走候选匹配）"
+        else:
+            origin = "演员"
+        data.append((index, row.get("line_id"), origin, text,
                      row.get("audio") or "无关联声音"))
     summary = "<p>复盘人 " + escape(worker) + " · 第 " + str(take["number"]) + " 遍 · " + str(with_audio) + " 条可回听</p>"
     return _page(title, summary + "<p>" + escape(note) + "</p>" +

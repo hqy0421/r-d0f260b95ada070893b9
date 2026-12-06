@@ -13,7 +13,7 @@ import wave
 from practiceturn.adapter import LocalAdapter, Suggestion
 from practiceturn.script import Script
 from practiceturn.server import PACKAGE, make_server
-from practiceturn.session import Rehearsal
+from practiceturn.session import Conflict, Rehearsal
 
 
 class RehearsalTests(unittest.TestCase):
@@ -54,6 +54,71 @@ class RehearsalTests(unittest.TestCase):
             path.write_text(json.dumps(raw), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "成环"):
                 Script(path)
+
+    def test_manual_pick_skips_adapter_but_marks_the_event(self):
+        class SlowAdapter:
+            def suggest(self, reading, lines):
+                raise AssertionError("手选不应等待或调用候选适配器。")
+
+        engine = Rehearsal(self.script, SlowAdapter())
+        room = engine.start("jetty", "灯塔员")
+        choices = [line["id"] for line in engine.view(room)["available"]
+                   if line["role"] == room["role"]]
+        self.assertEqual(choices, ["lamp-in"])
+        event = engine.apply(room, "manual", {"line_id": "lamp-in", "reading": "灯还亮吗"})
+        self.assertEqual(event["source"], "manual")
+        self.assertIsNone(event["matched"])
+        self.assertEqual(event["reading"], "灯还亮吗")
+        self.assertEqual(engine.view(room)["completed"], ["lamp-in"])
+
+    def test_manual_pick_rechecks_eligibility_at_confirm_time(self):
+        engine = Rehearsal(self.script, LocalAdapter())
+        room = engine.start("jetty", "灯塔员")
+        engine.apply(room, "confirm", {"line_id": "lamp-in", "reading": "灯还亮吗"})
+        # rope-heard 依赖 rope-down，对手还没接话，手选一个尚不可接的台词必须被拒。
+        with self.assertRaises(Conflict):
+            engine.apply(room, "manual", {"line_id": "rope-heard", "reading": "我听见了"})
+        engine.apply(room, "partner", {"line_id": "rope-down"})
+        event = engine.apply(room, "manual", {"line_id": "rope-heard", "reading": "我听见了"})
+        self.assertEqual(event["line_id"], "rope-heard")
+        self.assertEqual(event["source"], "manual")
+        # 已确认的台词不能再被手选覆盖。
+        with self.assertRaises(Conflict):
+            engine.apply(room, "manual", {"line_id": "rope-heard", "reading": "我听见了"})
+
+    def test_manual_pick_cannot_cross_into_another_take(self):
+        engine = Rehearsal(self.script, LocalAdapter())
+        room = engine.start("jetty", "灯塔员")
+        engine.apply(room, "manual", {"line_id": "lamp-in", "reading": "灯还亮吗"})
+        engine.apply(room, "restart", {})
+        # 新一遍里 lamp-in 重新可接，但旧遍已封存；迟到手选只能落在当前遍并重新过资格。
+        self.assertEqual(engine.view(room)["completed"], [])
+        event = engine.apply(room, "manual", {"line_id": "lamp-in", "reading": "灯还亮吗"})
+        self.assertEqual(room["takes"][-1]["number"], 2)
+        self.assertEqual(event["source"], "manual")
+        archived = room["takes"][0]
+        self.assertEqual(archived["status"], "archived")
+        self.assertEqual(len(archived["events"]), 1)
+
+    def test_manual_requires_a_reading_and_an_actor_line(self):
+        engine = Rehearsal(self.script, LocalAdapter())
+        room = engine.start("jetty", "灯塔员")
+        with self.assertRaises(ValueError):
+            engine.apply(room, "manual", {"line_id": "lamp-in", "reading": "  "})
+        # 对手句不能通过手选确认。
+        with self.assertRaises(ValueError):
+            engine.apply(room, "manual", {"line_id": "rope-down", "reading": "绳子放下了"})
+
+    def test_normal_suggestions_still_work_after_a_manual_pick(self):
+        engine = Rehearsal(self.script, LocalAdapter())
+        room = engine.start("jetty", "灯塔员")
+        engine.apply(room, "manual", {"line_id": "lamp-in", "reading": "灯还亮吗"})
+        engine.apply(room, "partner", {"line_id": "rope-down"})
+        suggestions = engine.suggest(room, "我听见了")
+        self.assertEqual([row["line_id"] for row in suggestions], ["rope-heard"])
+        event = engine.apply(room, "confirm", {"line_id": "rope-heard", "reading": "我听见了"})
+        self.assertEqual(event["source"], "auto")
+        self.assertIsNotNone(event["matched"])
 
 
 class HttpTests(unittest.TestCase):
@@ -145,6 +210,52 @@ class HttpTests(unittest.TestCase):
             statuses = sorted(clients.map(lambda _: self.call(self.path + "/confirm", payload)[0], range(2)))
         self.assertEqual(statuses, [200, 409])
         self.assertEqual(len(self.call(self.path + "/review")[1][0]["entries"]), 1)
+
+    def test_manual_pick_is_marked_and_late_pick_is_rejected(self):
+        event = self.action("manual", line_id="lamp-in", reading="灯还亮吗")
+        self.assertEqual(event["source"], "manual")
+        self.assertIsNone(event["matched"])
+        review = self.call(self.path + "/review")[1]
+        entry = review[0]["entries"][0]
+        self.assertEqual(entry["source"], "manual")
+        # 进度已推进：拿旧 revision 对一个尚未解锁的台词手选，先撞 revision 再撞资格。
+        blocked, body = self.call(self.path + "/manual",
+                                  {"revision": 0, "line_id": "rope-heard", "reading": "我听见了"})
+        self.assertEqual(blocked, 409)
+        self.assertIn("变化", body["error"])
+        # 用最新 revision 手选仍不可接的台词（对手 rope-down 还没播放）。
+        blocked, body = self.call(self.path + "/manual",
+                                  {"revision": self.room["revision"],
+                                   "line_id": "rope-heard", "reading": "我听见了"})
+        self.assertEqual(blocked, 409)
+        self.assertIn("不能接", body["error"])
+        # 已确认的 lamp-in 不能被迟到手选覆盖。
+        blocked, _ = self.call(self.path + "/manual",
+                               {"revision": self.room["revision"],
+                                "line_id": "lamp-in", "reading": "灯还亮吗"})
+        self.assertEqual(blocked, 409)
+
+    def test_manual_then_normal_confirm_coexist_in_review(self):
+        self.action("manual", line_id="lamp-in", reading="灯还亮吗")
+        self.action("partner", line_id="rope-down")
+        event = self.action("confirm", line_id="rope-heard", reading="我听见了")
+        self.assertEqual(event["source"], "auto")
+        entries = self.call(self.path + "/review")[1][0]["entries"]
+        self.assertEqual([row["source"] for row in entries if row["kind"] == "actor"],
+                         ["manual", "auto"])
+
+    def test_manual_pick_stays_in_the_active_take_after_restart(self):
+        self.action("manual", line_id="lamp-in", reading="灯还亮吗")
+        self.action("restart")
+        # 旧遍已封存；新一遍从场首开始，迟到手选只能写进当前遍。
+        self.assertEqual(self.room["take"], 2)
+        self.action("manual", line_id="lamp-in", reading="灯还亮吗")
+        takes = self.call(self.path + "/review")[1]
+        self.assertEqual([take["status"] for take in takes], ["archived", "active"])
+        self.assertEqual(len(takes[0]["entries"]), 1)
+        self.assertEqual(takes[0]["entries"][0]["source"], "manual")
+        self.assertEqual(len(takes[1]["entries"]), 1)
+        self.assertEqual(takes[1]["entries"][0]["source"], "manual")
 
 
 if __name__ == "__main__":
